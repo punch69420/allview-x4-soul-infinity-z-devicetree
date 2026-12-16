@@ -1,0 +1,42 @@
+# State log
+
+## 2026-12-16
+- Done: full mtkclient dump (workbench); stock boot.img and recovery.img dumped; root restored with Magisk (patched stock boot.img).
+- Done: ramdisk extracted; fstab.mt6755 read; backlight node and 720x1440 mode confirmed on device.
+- Done: first draft of the TWRP device tree (device/allview/X4_Soul_Infinity_Z). Untested.
+- To apply to the tree: single cmdline/offsets in BOARD_MKBOOTIMG_ARGS; partition sizes; TW_BRIGHTNESS_PATH and TW_MAX_BRIGHTNESS 255; screen 720x1440; recovery.fstab fixes (external_sd, nvdata, nvram); remove duplicate lines from device.mk.
+- Open: unpack dump/recovery.img and compare its header with boot.img; check userspace ABI; pick TWRP branch; set up the build container.
+- Blocker: no Allview kernel source yet. Plan: check Allview's site and GitHub, email Allview for GPL source, look at other MT6755 3.18 trees meanwhile.
+
+## 2026-12-16 (later)
+- Codex applied review fixes to the TWRP tree (single cmdline, offsets in MKBOOTIMG_ARGS, partition sizes from GPT, /external_sd, nvdata/nvram entries, removed duplicate fstab copy and twrp package line). Not built.
+- Verified on device: backlight path /sys/class/leds/lcd-backlight/brightness, max 255, fb 720x1440.
+- Still UNVERIFIED: pixel format; userspace ABI; whether prebuilt/kernel has an appended DTB; vendor/twrp vs vendor/omni.
+- Next: build container (Ubuntu 18.04), sync minimal TWRP manifest, `mka recoveryimage`.
+
+## 2026-12-16 (container setup)
+- Build container defined in docker/Dockerfile (Ubuntu 18.04, OpenJDK 8, repo, ccache). Image tag: twrp-builder.
+- Fixed Dockerfile: on 18.04 the packages are liblz4-tool (not lz4) and vim-common (for xxd). Rebuild status: UNVERIFIED (user rebuilding).
+- Layout: TWRP source in ~/twrp-build (outside repo), ccache in ~/.ccache-twrp, device tree bind-mounted from ~/allview-port/device/allview to /src/device/allview.
+- Git identity: mount host ~/.gitconfig read-only into the container (-v ~/.gitconfig:/home/builder/.gitconfig:ro); do git push from the host, not the container.
+- Planned source: minimal TWRP manifest, branch twrp-9.0 (UNVERIFIED that it builds for this device).
+- Next: docker build succeeds; repo init/sync; run `ls vendor/` to decide vendor/twrp vs vendor/omni; add device tree; lunch + mka recoveryimage.
+- Open (unchanged): pixel format, userspace ABI, appended DTB in prebuilt/kernel.
+
+## 2026-12-16 (ABI and build setup)
+- Verified on device (user ran `adb shell getprop ro.product.cpu.abilist` and `adb shell getprop ro.zygote`): `arm64-v8a,armeabi-v7a,armeabi`; `zygote64_32`. Matches the 64-bit primary and 32-bit secondary ABI configuration.
+- Build check: `docker images --format '{{.Repository}}:{{.Tag}}'` showed `twrp-builder:latest` and `ubuntu:18.04`; `/home/geo/twrp-build` was empty.
+- Build not started: source initialization command `docker run --rm -v /tmp/twrp-build:/src twrp-builder repo init -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp -b twrp-9.0 --depth=1` was interrupted by the user while they set up the build environment. Completion is unverified.
+- Next: resume after the user finishes build environment setup; verify the TWRP source tree, then sync and run `mka recoveryimage`.
+
+## 2026-12-16 (TWRP source sync)
+- Disk check: `df -h /home` showed 171 GB available before sync.
+- The supplied AOSP manifest command failed because `platform_manifest_twrp_aosp` has no `twrp-9.0` branch. Switched to the Omni manifest, which has that branch.
+- Non-root Docker sync could not write to `/src` because the mounted build directories are root-owned. The source sync is running as container root; no host permission changes were made.
+- Running command: `docker run --rm --user 0:0 -v /home/geo/twrp-build:/src -v /home/geo/.ccache-twrp:/ccache -v /home/geo/.gitconfig:/home/builder/.gitconfig:ro twrp-builder bash -lc 'repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_omni.git -b twrp-9.0 && repo sync -c -j4 --no-tags --no-clone-bundle && ls vendor/'`.
+- Result: `repo sync` finished successfully; `ls vendor/` returned `omni`. `df -h /home` showed 159 GB available during sync. There is no `vendor/twrp` in this source tree.
+- Updated the device tree for Omni: `device.mk` inherits `vendor/omni/config/common.mk`; product makefile/product name/lunch choice changed to `omni_X4_Soul_Infinity_Z`.
+- Build command: `docker run --rm -v /home/geo/twrp-build:/src -v /home/geo/.ccache-twrp:/ccache -v /home/geo/allview-port/device/allview:/src/device/allview -v /home/geo/.gitconfig:/home/builder/.gitconfig:ro twrp-builder bash -lc 'set -o pipefail; source build/envsetup.sh && lunch omni_X4_Soul_Infinity_Z-eng && mka recoveryimage 2>&1 | tee build.log'`.
+- First build reached image packaging but failed because the 17,283,072-byte image exceeded the 16,777,216-byte recovery partition limit. Set `TW_EXCLUDE_BASH := true` and `TW_EXCLUDE_NANO := true` in BoardConfig; `mka installclean` was needed to remove their stale staged copies before rebuilding.
+- Rebuild completed successfully with the same lunch target and `mka recoveryimage`; final image `/home/geo/twrp-build/out/target/product/X4_Soul_Infinity_Z/recovery.img` is 16,220,160 bytes (557,056 bytes under the partition limit). `file` reports Android bootimg, kernel address 0x40080000, ramdisk 0x45000000, page size 2048, cmdline `bootopt=64S3,32N2,64N2 buildvariant=eng`. SHA-256: `c0dda0ad3b86c736fe0a4b7c45ace85ee8bda91b5ffce4d20b612bfb8f882838`.
+- Still unverified: recovery pixel format and all on-device behavior. Image has not been booted or flashed.

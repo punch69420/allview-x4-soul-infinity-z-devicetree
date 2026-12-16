@@ -1,0 +1,1 @@
+Linux version 3.18.35+ (root@Android) (gcc version 4.9 20150123 (prerelease) (GCC) ) #1 SMP PREEMPT Fri Oct 27 15:37:12 CST 2017
