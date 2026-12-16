@@ -40,3 +40,8 @@
 - First build reached image packaging but failed because the 17,283,072-byte image exceeded the 16,777,216-byte recovery partition limit. Set `TW_EXCLUDE_BASH := true` and `TW_EXCLUDE_NANO := true` in BoardConfig; `mka installclean` was needed to remove their stale staged copies before rebuilding.
 - Rebuild completed successfully with the same lunch target and `mka recoveryimage`; final image `/home/geo/twrp-build/out/target/product/X4_Soul_Infinity_Z/recovery.img` is 16,220,160 bytes (557,056 bytes under the partition limit). `file` reports Android bootimg, kernel address 0x40080000, ramdisk 0x45000000, page size 2048, cmdline `bootopt=64S3,32N2,64N2 buildvariant=eng`. SHA-256: `c0dda0ad3b86c736fe0a4b7c45ace85ee8bda91b5ffce4d20b612bfb8f882838`.
 - Still unverified: recovery pixel format and all on-device behavior. Image has not been booted or flashed.
+
+## 2026-12-16 (first recovery boot attempt)
+- User reports flashing the built recovery image, selecting recovery with the key combo, seeing a black screen for about 2–10 seconds, then returning to Android without seeing TWRP.
+- Checked locally: built `kernel` SHA-256 exactly matches `prebuilt/kernel` (`c9145b9f84934197eafb5c5d14f09f1f4676772af73b6d6dff009fd40dbcc4f0`). `file recovery.img` reports expected kernel/ramdisk addresses and 2048-byte page size.
+- Failure cause UNVERIFIED. Requested the previous boot kernel log from `/sys/fs/pstore/console-ramoops` via root ADB; awaiting output.
