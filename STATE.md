@@ -67,3 +67,12 @@
 - Build command: `docker run --rm -v /home/geo/twrp-build:/src -v /home/geo/.ccache-twrp:/ccache -v /home/geo/allview-port/device/allview:/src/device/allview -v /home/geo/.gitconfig:/home/builder/.gitconfig:ro twrp-builder bash -lc 'set -o pipefail; source build/envsetup.sh && lunch omni_X4_Soul_Infinity_Z-eng && mka recoveryimage 2>&1 | tee -a build.log'`.
 - Build succeeded. Image: `/home/geo/twrp-build/out/target/product/X4_Soul_Infinity_Z/recovery.img`, 16,592,896 bytes. SHA-256: `8ba9d9249b31650e827ce5db8fecdb6edb46586fb5851abeaf6ff7f143985ccb`.
 - On-device behavior of this framebuffer path fix is UNVERIFIED. User must test; do not flash automatically. If UI remains stuck, collect the new `/tmp/recovery.log` and the visible screen result.
+
+## 2026-12-16 (recovery input devices)
+- User reports TWRP UI appeared after about seven minutes, but touchscreen and hardware keys did not work; phone remains in recovery with ADB access.
+- Read-only ADB inspection: `/proc/bus/input/devices` lists the `mtk-kpd` hardware keypad as event1, but `/dev/input` and all `/dev/input/event*` nodes are absent. Sysfs exposes `/sys/class/input/event0` through `event6`.
+- Touchscreen is separately unresolved: I2C device `0-005d` is named `cap_touch`, has no bound driver link, and no touchscreen input device is registered. Earlier pstore logs showed Goodix/gt1x probe/version-read failures. The live `dmesg` query returned no matching lines.
+- Fix for hardware-key node creation: added `mkdir /dev/input 0755 root root` to `recovery/root/init.recovery.mt6755.rc` alongside the framebuffer setup, before ueventd starts.
+- Build command: `docker run --rm -v /home/geo/twrp-build:/src -v /home/geo/.ccache-twrp:/ccache -v /home/geo/allview-port/device/allview:/src/device/allview -v /home/geo/.gitconfig:/home/builder/.gitconfig:ro twrp-builder bash -lc 'set -o pipefail; source build/envsetup.sh && lunch omni_X4_Soul_Infinity_Z-eng && mka recoveryimage 2>&1 | tee -a build.log'`.
+- Build succeeded. Image: `/home/geo/twrp-build/out/target/product/X4_Soul_Infinity_Z/recovery.img`, 16,592,896 bytes. SHA-256: `e51ddbe36b6edeccf4b0de32c2ded0e9f77ec53382414ec37cb9a60f4d6732ff`.
+- This input-directory change is not yet boot-tested. Touchscreen driver support remains UNVERIFIED; do not flash automatically.
